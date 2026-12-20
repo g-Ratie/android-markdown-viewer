@@ -86,6 +86,7 @@ export const READER_RUNTIME = String.raw`
     html.classList.toggle('mincho', view.font !== 'gothic');
     var style = html.style;
     style.setProperty('--fs', view.size + 'px');
+    if (view.lineHeight) style.setProperty('--lh', view.lineHeight);
     if (view.colors) {
       style.setProperty('--bg', view.colors.background);
       style.setProperty('--fg', view.colors.text);

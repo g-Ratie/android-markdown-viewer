@@ -1,11 +1,12 @@
 import type { NovelDocument } from './parse';
 import { READER_RUNTIME } from './runtime';
-import { FONT_SIZES, THEMES, type ReaderSettings, type ThemeColors } from './settings';
+import { FONT_SIZES, LINE_HEIGHTS, THEMES, type ReaderSettings, type ThemeColors } from './settings';
 
 /** WebView 内のランタイムに渡す表示設定 */
 export type ViewConfig = {
   font: 'mincho' | 'gothic';
   size: number;
+  lineHeight: string;
   colors: Pick<ThemeColors, 'background' | 'text' | 'sub' | 'accent'>;
 };
 
@@ -19,7 +20,8 @@ export function toViewConfig(settings: ReaderSettings): ViewConfig {
   const theme = THEMES[settings.theme];
   return {
     font: settings.fontFamily,
-    size: FONT_SIZES[settings.fontSize] ?? FONT_SIZES[2],
+    size: FONT_SIZES[settings.fontSize] ?? FONT_SIZES[1],
+    lineHeight: LINE_HEIGHTS[settings.lineSpacing],
     colors: {
       background: theme.background,
       text: theme.text,
@@ -47,11 +49,12 @@ export const READER_CSS = `
 :root {
   --bg: #fff;
   --fg: #1f1f1f;
-  --sub: #858585;
-  --accent: #0f6fd6;
-  --fs: 18px;
-  --font-mincho: "Noto Serif CJK JP", "Noto Serif JP", "Source Han Serif JP", "Hiragino Mincho ProN", "Yu Mincho", serif;
-  --font-gothic: "Noto Sans CJK JP", "Noto Sans JP", "Source Han Sans JP", "Hiragino Sans", "Yu Gothic", sans-serif;
+  --sub: #969696;
+  --accent: #0096fa;
+  --fs: 16px;
+  --lh: 1.8;
+  --font-gothic: "YuGothic", "Hiragino Kaku Gothic Pro", "Meiryo", "Source Han Sans", "Source Han Sans JP", "Noto Sans CJK JP", "Noto Sans JP", sans-serif;
+  --font-mincho: "Yu Mincho", "YuMincho", "Hiragino Mincho ProN", "Hiragino Mincho Pro", "Source Han Serif", "Source Han Serif JP", "BIZ UDMincho Medium", "Noto Serif JP", "Noto Serif CJK JP", serif;
 }
 * { box-sizing: border-box; }
 html, body {
@@ -63,24 +66,20 @@ html, body {
   -webkit-tap-highlight-color: transparent;
 }
 body {
-  font-family: var(--font-mincho);
+  font-family: var(--font-gothic);
   font-size: var(--fs);
-  line-height: 1.9;
-  letter-spacing: 0.02em;
-  word-break: normal;
-  overflow-wrap: anywhere;
-  line-break: strict;
-  font-kerning: none;
+  line-height: var(--lh);
+  text-align: left;
+  overflow-wrap: break-word;
+  word-wrap: break-word;
 }
-html.gothic body { font-family: var(--font-gothic); }
+html.mincho body { font-family: var(--font-mincho); }
 
 .page { display: none; }
 .page.active { display: block; }
-
 .page {
-  max-width: 36em;
-  margin: 0 auto;
-  padding: 72px 22px 112px;
+  /* 上下の余白はメニューの高さぶん少し広めにとる */
+  padding: 64px 16px 40px;
 }
 
 p { margin: 0; }
@@ -88,49 +87,52 @@ p.blank { margin: 0; }
 
 h1, h2, h3, h4, h5, h6 {
   font-weight: bold;
-  line-height: 1.6;
-  margin-block: 1em 0.6em;
-  margin-inline: 0;
+  margin: 1em 0;
 }
-h1 { font-size: 1.5em; }
-h2 { font-size: 1.25em; }
-h3, h4, h5, h6 { font-size: 1.08em; }
+h1 { font-size: 1.5em; line-height: 1.5; }
+h2 { font-size: 20px; }
+h3, h4, h5, h6 { font-size: 1.1em; }
+h2.chapter {
+  color: #969696;
+  font-size: 20px;
+  margin: 1em 0;
+  padding: 0 10px;
+}
 
-.cover {
-  margin-block-end: 2.5em;
-}
-.cover h1 { margin-block: 0 0.6em; }
+.cover { margin-bottom: 1.5em; }
+.cover h1 { margin: 0 0 0.4em; }
 .cover .author { color: var(--sub); margin: 0; }
 
-ruby rt { font-size: 0.5em; letter-spacing: 0; }
+ruby, ruby > rt { white-space: normal; }
+rt { font-size: 0.5em; }
 em { font-style: normal; -webkit-text-emphasis: filled sesame; text-emphasis: filled sesame; }
 em.dots { -webkit-text-emphasis: filled sesame; text-emphasis: filled sesame; }
 strong { font-weight: bold; }
 del { color: var(--sub); }
 
 a { color: var(--accent); text-decoration: none; }
-a.jump { border-block-end: 1px solid currentColor; }
+a.jump { text-decoration: underline; }
 
 blockquote {
-  margin-block: 0.5em;
-  margin-inline: 2em 0;
-  padding: 0;
+  margin: 0.5em 0 0.5em 1em;
+  padding-left: 1em;
+  border-left: 3px solid color-mix(in srgb, var(--fg) 20%, transparent);
   color: var(--sub);
 }
-ul, ol { margin-block: 0.4em; padding-inline-start: 1.6em; }
+ul, ol { margin: 0.4em 0; padding-left: 1.6em; }
 li { margin: 0; }
 
 .separator {
   text-align: center;
   color: var(--sub);
-  margin-block: 1em;
+  margin: 1em 0;
   letter-spacing: 0.6em;
 }
 
 pre, table {
   max-width: 100%;
   overflow: auto;
-  margin-block: 0.6em;
+  margin: 0.6em 0;
 }
 pre {
   font-family: ui-monospace, "Roboto Mono", monospace;
@@ -147,13 +149,14 @@ code {
 p code, li code { background: color-mix(in srgb, var(--fg) 8%, transparent); border-radius: 3px; padding: 0 0.2em; }
 table { border-collapse: collapse; font-size: 0.85em; line-height: 1.6; display: block; }
 th, td { border: 1px solid color-mix(in srgb, var(--fg) 25%, transparent); padding: 0.3em 0.6em; }
-img { max-width: 100%; height: auto; }
+img { display: block; max-width: 100%; height: auto; margin: 24px auto; }
 
 .page-nav {
-  margin-block: 3em 1em;
+  margin: 3em 0 1em;
   text-align: center;
   font-family: var(--font-gothic);
-  font-size: 0.9em;
+  font-size: 14px;
+  line-height: 1.6;
 }
 .page-nav button {
   font: inherit;

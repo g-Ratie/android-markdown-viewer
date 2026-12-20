@@ -2,12 +2,14 @@ import { Modal, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import {
-  FONT_SIZES,
+  FONT_SIZE_LABELS,
+  LINE_SPACING_LABELS,
   THEME_LABELS,
+  THEME_ORDER,
   THEMES,
   type FontFamily,
+  type LineSpacing,
   type ReaderSettings,
-  type ThemeName,
 } from '../novel/settings';
 
 type Props = {
@@ -18,11 +20,11 @@ type Props = {
 };
 
 const FONT_OPTIONS: { value: FontFamily; label: string }[] = [
-  { value: 'mincho', label: '明朝' },
   { value: 'gothic', label: 'ゴシック' },
+  { value: 'mincho', label: '明朝' },
 ];
 
-const THEME_ORDER: ThemeName[] = ['white', 'cream', 'gray', 'black'];
+const SPACING_OPTIONS: LineSpacing[] = ['narrow', 'wide'];
 
 export function DisplaySettingsSheet({ visible, settings, onChange, onClose }: Props) {
   const insets = useSafeAreaInsets();
@@ -41,28 +43,53 @@ export function DisplaySettingsSheet({ visible, settings, onChange, onClose }: P
 
         <Text style={[styles.label, { color: theme.sub }]}>文字サイズ</Text>
         <View style={styles.row}>
-          {FONT_SIZES.map((size, index) => {
+          {FONT_SIZE_LABELS.map((label, index) => {
             const selected = settings.fontSize === index;
             return (
               <Pressable
-                key={size}
+                key={label}
                 onPress={() => onChange({ fontSize: index })}
                 style={[
-                  styles.sizeButton,
+                  styles.pill,
                   { borderColor: selected ? theme.accent : theme.sub },
                   selected && { borderWidth: 2 },
                 ]}
                 accessibilityRole="radio"
                 accessibilityState={{ selected }}
-                accessibilityLabel={`文字サイズ ${index + 1}`}
+                accessibilityLabel={`文字サイズ ${label}`}
               >
-                <Text style={{ color: selected ? theme.accent : theme.text, fontSize: 11 + index * 2.5 }}>あ</Text>
+                <Text style={{ color: selected ? theme.accent : theme.text, fontSize: 12 + index * 3 }}>{label}</Text>
               </Pressable>
             );
           })}
         </View>
 
-        <Text style={[styles.label, { color: theme.sub }]}>書体</Text>
+        <Text style={[styles.label, { color: theme.sub }]}>行間</Text>
+        <View style={styles.row}>
+          {SPACING_OPTIONS.map((spacing) => {
+            const selected = settings.lineSpacing === spacing;
+            return (
+              <Pressable
+                key={spacing}
+                onPress={() => onChange({ lineSpacing: spacing })}
+                style={[
+                  styles.pill,
+                  { borderColor: selected ? theme.accent : theme.sub },
+                  selected && { borderWidth: 2 },
+                ]}
+                accessibilityRole="radio"
+                accessibilityState={{ selected }}
+                accessibilityLabel={`行間 ${LINE_SPACING_LABELS[spacing]}`}
+              >
+                <Text style={{ color: selected ? theme.accent : theme.text, fontSize: 15 }}>
+                  {LINE_SPACING_LABELS[spacing]}
+                </Text>
+              </Pressable>
+            );
+          })}
+        </View>
+
+        <Text style={[styles.label, { color: theme.sub }]}>フォント</Text>
         <View style={styles.row}>
           {FONT_OPTIONS.map((option) => {
             const selected = settings.fontFamily === option.value;
@@ -92,7 +119,7 @@ export function DisplaySettingsSheet({ visible, settings, onChange, onClose }: P
           })}
         </View>
 
-        <Text style={[styles.label, { color: theme.sub }]}>背景</Text>
+        <Text style={[styles.label, { color: theme.sub }]}>背景色</Text>
         <View style={styles.row}>
           {THEME_ORDER.map((name) => {
             const t = THEMES[name];
@@ -139,14 +166,6 @@ const styles = StyleSheet.create({
   handle: { alignSelf: 'center', width: 36, height: 4, borderRadius: 2, opacity: 0.5, marginBottom: 8 },
   label: { fontSize: 12, marginTop: 16, marginBottom: 8 },
   row: { flexDirection: 'row', gap: 10 },
-  sizeButton: {
-    flex: 1,
-    height: 44,
-    borderRadius: 8,
-    borderWidth: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
   pill: {
     flex: 1,
     height: 44,
@@ -157,9 +176,9 @@ const styles = StyleSheet.create({
   },
   swatchWrap: { flex: 1, alignItems: 'center', gap: 4 },
   swatch: {
-    width: 48,
-    height: 48,
-    borderRadius: 24,
+    width: 44,
+    height: 44,
+    borderRadius: 22,
     borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
