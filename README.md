@@ -1,1 +1,66 @@
-# markdown-viewer
+# MDリーダー
+
+Markdown ファイルを、Web 小説のような読みやすいレイアウトで読むための Android アプリです。
+Expo (React Native) と TypeScript で作っています。
+
+## できること
+
+- 端末の Markdown ファイルを開いて本棚に保存する
+- 読んでいた位置を覚えて、次に開いたときに続きから表示する
+- 文字サイズ (5 段階)、書体 (明朝 / ゴシック)、背景色 (白 / 生成り / グレー / 黒) の切り替え
+- 画面の真ん中をタップするとメニューの表示と非表示を切り替え
+
+## 使える記法
+
+ふつうの Markdown に加えて、小説向けの記法に対応しています。
+
+| 記法 | 意味 |
+| --- | --- |
+| `[newpage]` | 改ページ |
+| `[chapter:章の名前]` | 章の見出し |
+| `[[rb:漢字 > かんじ]]` | ルビ |
+| `\|漢字《かんじ》`、`漢字《かんじ》` | ルビ (青空文庫形式) |
+| `^^ことば^^` | 傍点 |
+| `[jump:3]` | 3 ページ目へのリンク |
+| `[[jumpuri:文字 > https://example.com]]` | 外部リンク |
+
+- 1 行の改行はそのまま改行になります。
+- 段落の間の空行は、その数だけ余白として残ります。
+- 先頭にフロントマターで `title:` と `author:` を書くと、1 ページ目に表紙として表示します。
+- 安全のため、Markdown の中の生の HTML は表示しません。
+
+## 開発
+
+```bash
+npm install
+npm start            # Expo の開発サーバー
+npm run android      # 端末かエミュレーターでビルドして起動 (Android SDK が必要)
+npm run typecheck
+npm run lint
+npm test
+```
+
+`react-native-webview` を使っているため Expo Go ではなく開発ビルドで動かします。
+`android/` は `expo prebuild` で生成するので、リポジトリには含めません。
+
+### APK
+
+GitHub Actions (`.github/workflows/ci.yml`) が、プッシュとプルリクエストのたびにリリース APK をビルドして
+`markdown-viewer-apk` という Artifact に保存します。この APK はデバッグ用の鍵で署名しているので、
+Google Play に出す場合は自分の鍵で署名し直してください。
+
+## 構成
+
+```
+src/
+  app/                  画面 (Expo Router)
+    index.tsx           本棚
+    reader/[id].tsx     リーダー
+  components/           表示設定のシートなど
+  library/              本棚の保存とサンプル
+  novel/                Markdown から HTML への変換と、WebView の中で動くスクリプト
+  settings/             表示設定の共有
+```
+
+本文は `markdown-it` に独自の記法を足して HTML に変換し、`react-native-webview` で表示しています。
+変換部分 (`src/novel/`) は React Native に依存しないので、Vitest で単体テストしています。

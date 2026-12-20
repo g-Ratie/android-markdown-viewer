@@ -1,0 +1,167 @@
+import * as DocumentPicker from 'expo-document-picker';
+import { router, useFocusEffect } from 'expo-router';
+import { useCallback, useState } from 'react';
+import { ActivityIndicator, Alert, FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+
+import { readingProgress, type LibraryEntry } from '../library/entries';
+import { deleteEntry, importDocument, listEntries } from '../library/store';
+import { colors } from '../ui/colors';
+
+function formatDate(time: number): string {
+  const d = new Date(time);
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}/${pad(d.getMonth() + 1)}/${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
+}
+
+export default function LibraryScreen() {
+  const insets = useSafeAreaInsets();
+  const [entries, setEntries] = useState<LibraryEntry[] | null>(null);
+  const [importing, setImporting] = useState(false);
+
+  const reload = useCallback(() => {
+    listEntries()
+      .then(setEntries)
+      .catch(() => setEntries([]));
+  }, []);
+
+  useFocusEffect(reload);
+
+  const openFile = useCallback(async () => {
+    if (importing) return;
+    setImporting(true);
+    try {
+      const result = await DocumentPicker.getDocumentAsync({
+        // .md の MIME タイプは端末やファイルアプリによってまちまちなので絞らない
+        type: '*/*',
+        copyToCacheDirectory: true,
+        multiple: false,
+      });
+      if (result.canceled || result.assets.length === 0) return;
+      const asset = result.assets[0];
+      const entry = await importDocument(asset.uri, asset.name);
+      reload();
+      router.push({ pathname: '/reader/[id]', params: { id: entry.id } });
+    } catch (error) {
+      Alert.alert('ファイルを開けませんでした', error instanceof Error ? error.message : String(error));
+    } finally {
+      setImporting(false);
+    }
+  }, [importing, reload]);
+
+  const confirmDelete = useCallback(
+    (entry: LibraryEntry) => {
+      Alert.alert('本棚から削除', `「${entry.title}」を本棚から削除しますか？`, [
+        { text: 'キャンセル', style: 'cancel' },
+        {
+          text: '削除',
+          style: 'destructive',
+          onPress: () => {
+            deleteEntry(entry.id).finally(reload);
+          },
+        },
+      ]);
+    },
+    [reload],
+  );
+
+  if (entries === null) {
+    return (
+      <View style={styles.center}>
+        <ActivityIndicator color={colors.accent} />
+      </View>
+    );
+  }
+
+  return (
+    <View style={styles.container}>
+      <FlatList
+        data={entries}
+        keyExtractor={(item) => item.id}
+        contentContainerStyle={[styles.list, { paddingBottom: insets.bottom + 96 }]}
+        ListEmptyComponent={
+          <View style={styles.empty}>
+            <Text style={styles.emptyTitle}>本棚は空です</Text>
+            <Text style={styles.emptyText}>下のボタンから Markdown ファイルを開いてください。</Text>
+          </View>
+        }
+        renderItem={({ item }) => {
+          const progress = readingProgress(item);
+          return (
+            <Pressable
+              style={({ pressed }) => [styles.card, pressed && styles.cardPressed]}
+              onPress={() => router.push({ pathname: '/reader/[id]', params: { id: item.id } })}
+              onLongPress={() => confirmDelete(item)}
+              accessibilityRole="button"
+              accessibilityHint="長押しで本棚から削除できます"
+            >
+              <Text style={styles.title} numberOfLines={2}>
+                {item.title}
+              </Text>
+              <Text style={styles.meta} numberOfLines={1}>
+                {item.fileName}・{formatDate(item.openedAt)}
+              </Text>
+              <View style={styles.progressRow}>
+                <View style={styles.progressTrack}>
+                  <View style={[styles.progressFill, { width: `${Math.round(progress * 100)}%` }]} />
+                </View>
+                <Text style={styles.progressText}>
+                  {item.totalPages > 0 ? `${Math.round(progress * 100)}%` : '未読'}
+                </Text>
+              </View>
+            </Pressable>
+          );
+        }}
+      />
+      <Pressable
+        style={({ pressed }) => [styles.fab, { bottom: insets.bottom + 20 }, pressed && styles.fabPressed]}
+        onPress={openFile}
+        disabled={importing}
+        accessibilityRole="button"
+      >
+        {importing ? (
+          <ActivityIndicator color={colors.accentText} />
+        ) : (
+          <Text style={styles.fabText}>＋ ファイルを開く</Text>
+        )}
+      </Pressable>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  container: { flex: 1, backgroundColor: colors.background },
+  center: { flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.background },
+  list: { padding: 16, gap: 12 },
+  card: {
+    backgroundColor: colors.surface,
+    borderRadius: 12,
+    padding: 16,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: colors.border,
+  },
+  cardPressed: { opacity: 0.7 },
+  title: { fontSize: 17, fontWeight: 'bold', color: colors.text, lineHeight: 24 },
+  meta: { marginTop: 4, fontSize: 12, color: colors.sub },
+  progressRow: { marginTop: 12, flexDirection: 'row', alignItems: 'center', gap: 8 },
+  progressTrack: { flex: 1, height: 4, borderRadius: 2, backgroundColor: colors.border, overflow: 'hidden' },
+  progressFill: { height: 4, backgroundColor: colors.accent },
+  progressText: { fontSize: 12, color: colors.sub, minWidth: 36, textAlign: 'right' },
+  empty: { alignItems: 'center', paddingTop: 80, gap: 8 },
+  emptyTitle: { fontSize: 16, fontWeight: 'bold', color: colors.text },
+  emptyText: { fontSize: 14, color: colors.sub },
+  fab: {
+    position: 'absolute',
+    alignSelf: 'center',
+    minWidth: 200,
+    height: 52,
+    paddingHorizontal: 24,
+    borderRadius: 26,
+    backgroundColor: colors.accent,
+    alignItems: 'center',
+    justifyContent: 'center',
+    elevation: 4,
+  },
+  fabPressed: { opacity: 0.85 },
+  fabText: { color: colors.accentText, fontSize: 16, fontWeight: 'bold' },
+});

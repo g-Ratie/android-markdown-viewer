@@ -1,0 +1,29 @@
+{
+  "expo": {
+    "name": "MDリーダー",
+    "slug": "markdown-viewer",
+    "version": "0.1.0",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "android": {
+      "adaptiveIcon": {
+        "backgroundColor": "#ffffff",
+        "foregroundImage": "./assets/android-icon-foreground.png",
+        "backgroundImage": "./assets/android-icon-background.png",
+        "monochromeImage": "./assets/android-icon-monochrome.png"
+      },
+      "predictiveBackGestureEnabled": false,
+      "package": "com.gratie.markdownviewer"
+    },
+    "plugins": [
+      "expo-router"
+    ],
+    "scheme": "markdownviewer",
+    "platforms": [
+      "android"
+    ],
+    "experiments": {
+      "typedRoutes": true
+    }
+  }
+}

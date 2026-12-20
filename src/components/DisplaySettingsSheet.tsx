@@ -1,0 +1,168 @@
+import { Modal, Pressable, StyleSheet, Text, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+
+import {
+  FONT_SIZES,
+  THEME_LABELS,
+  THEMES,
+  type FontFamily,
+  type ReaderSettings,
+  type ThemeName,
+} from '../novel/settings';
+
+type Props = {
+  visible: boolean;
+  settings: ReaderSettings;
+  onChange: (patch: Partial<ReaderSettings>) => void;
+  onClose: () => void;
+};
+
+const FONT_OPTIONS: { value: FontFamily; label: string }[] = [
+  { value: 'mincho', label: '明朝' },
+  { value: 'gothic', label: 'ゴシック' },
+];
+
+const THEME_ORDER: ThemeName[] = ['white', 'cream', 'gray', 'black'];
+
+export function DisplaySettingsSheet({ visible, settings, onChange, onClose }: Props) {
+  const insets = useSafeAreaInsets();
+  const theme = THEMES[settings.theme];
+
+  return (
+    <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose} statusBarTranslucent>
+      <Pressable style={styles.backdrop} onPress={onClose} accessibilityLabel="閉じる" />
+      <View
+        style={[
+          styles.sheet,
+          { backgroundColor: theme.background, paddingBottom: insets.bottom + 20, borderColor: theme.sub },
+        ]}
+      >
+        <View style={[styles.handle, { backgroundColor: theme.sub }]} />
+
+        <Text style={[styles.label, { color: theme.sub }]}>文字サイズ</Text>
+        <View style={styles.row}>
+          {FONT_SIZES.map((size, index) => {
+            const selected = settings.fontSize === index;
+            return (
+              <Pressable
+                key={size}
+                onPress={() => onChange({ fontSize: index })}
+                style={[
+                  styles.sizeButton,
+                  { borderColor: selected ? theme.accent : theme.sub },
+                  selected && { borderWidth: 2 },
+                ]}
+                accessibilityRole="radio"
+                accessibilityState={{ selected }}
+                accessibilityLabel={`文字サイズ ${index + 1}`}
+              >
+                <Text style={{ color: selected ? theme.accent : theme.text, fontSize: 11 + index * 2.5 }}>あ</Text>
+              </Pressable>
+            );
+          })}
+        </View>
+
+        <Text style={[styles.label, { color: theme.sub }]}>書体</Text>
+        <View style={styles.row}>
+          {FONT_OPTIONS.map((option) => {
+            const selected = settings.fontFamily === option.value;
+            return (
+              <Pressable
+                key={option.value}
+                onPress={() => onChange({ fontFamily: option.value })}
+                style={[
+                  styles.pill,
+                  { borderColor: selected ? theme.accent : theme.sub },
+                  selected && { borderWidth: 2 },
+                ]}
+                accessibilityRole="radio"
+                accessibilityState={{ selected }}
+              >
+                <Text
+                  style={{
+                    color: selected ? theme.accent : theme.text,
+                    fontFamily: option.value === 'mincho' ? 'serif' : 'sans-serif',
+                    fontSize: 15,
+                  }}
+                >
+                  {option.label}
+                </Text>
+              </Pressable>
+            );
+          })}
+        </View>
+
+        <Text style={[styles.label, { color: theme.sub }]}>背景</Text>
+        <View style={styles.row}>
+          {THEME_ORDER.map((name) => {
+            const t = THEMES[name];
+            const selected = settings.theme === name;
+            return (
+              <Pressable
+                key={name}
+                onPress={() => onChange({ theme: name })}
+                style={styles.swatchWrap}
+                accessibilityRole="radio"
+                accessibilityState={{ selected }}
+                accessibilityLabel={THEME_LABELS[name]}
+              >
+                <View
+                  style={[
+                    styles.swatch,
+                    { backgroundColor: t.background, borderColor: selected ? theme.accent : theme.sub },
+                    selected && { borderWidth: 3 },
+                  ]}
+                >
+                  <Text style={{ color: t.text, fontSize: 14 }}>あ</Text>
+                </View>
+                <Text style={[styles.swatchLabel, { color: selected ? theme.accent : theme.sub }]}>
+                  {THEME_LABELS[name]}
+                </Text>
+              </Pressable>
+            );
+          })}
+        </View>
+      </View>
+    </Modal>
+  );
+}
+
+const styles = StyleSheet.create({
+  backdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.25)' },
+  sheet: {
+    paddingHorizontal: 20,
+    paddingTop: 10,
+    borderTopLeftRadius: 16,
+    borderTopRightRadius: 16,
+    borderTopWidth: StyleSheet.hairlineWidth,
+  },
+  handle: { alignSelf: 'center', width: 36, height: 4, borderRadius: 2, opacity: 0.5, marginBottom: 8 },
+  label: { fontSize: 12, marginTop: 16, marginBottom: 8 },
+  row: { flexDirection: 'row', gap: 10 },
+  sizeButton: {
+    flex: 1,
+    height: 44,
+    borderRadius: 8,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  pill: {
+    flex: 1,
+    height: 44,
+    borderRadius: 22,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  swatchWrap: { flex: 1, alignItems: 'center', gap: 4 },
+  swatch: {
+    width: 48,
+    height: 48,
+    borderRadius: 24,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  swatchLabel: { fontSize: 11 },
+});
