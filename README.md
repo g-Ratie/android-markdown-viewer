@@ -46,8 +46,8 @@ npm test
 ### APK
 
 GitHub Actions (`.github/workflows/ci.yml`) が、プッシュのたびにリリース APK をビルドして
-`markdown-viewer-apk` という Artifact に保存します。`v0.1.0` のような `v` で始まるタグを push すると、
-その APK を GitHub Release にも載せます。この APK はデバッグ用の鍵で署名しているので、
+`markdown-viewer-apk` という Artifact に保存します。`v0.1.0` のような `v` で始まるタグを push するか、
+GitHub の画面でそのタグの Release を公開すると、その APK を Release に添付します。この APK はデバッグ用の鍵で署名しているので、
 Google Play に出す場合は自分の鍵で署名し直してください。
 
 ## 構成
