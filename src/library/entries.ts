@@ -17,6 +17,30 @@ export function newEntryId(now: number = Date.now(), random: number = Math.rando
   return `${now.toString(36)}-${Math.floor(random * 36 ** 6).toString(36).padStart(6, '0')}`;
 }
 
+/**
+ * URI からファイル名らしきものを取り出す。
+ * content:// の URI は名前を含まないことも多いので、その場合は null を返す。
+ */
+export function fileNameFromUri(uri: string): string | null {
+  let tail = uri.split(/[?#]/)[0].split('/').pop() ?? '';
+  try {
+    tail = decodeURIComponent(tail);
+  } catch {
+    // そのまま使う
+  }
+  tail = tail.split(/[/:]/).pop() ?? '';
+  return /\.(md|markdown|mdown|mkd|txt)$/i.test(tail) ? tail : null;
+}
+
+/** 同じファイルをもう一度開いたときに使う既存の項目を探す */
+export function findSameDocument(
+  entries: LibraryEntry[],
+  fileName: string,
+  title: string,
+): LibraryEntry | undefined {
+  return entries.find((e) => e.fileName === fileName && e.title === title);
+}
+
 /** ファイル名から拡張子を外して表示名にする */
 export function titleFromFileName(fileName: string): string {
   const base = fileName.split('/').pop() ?? fileName;

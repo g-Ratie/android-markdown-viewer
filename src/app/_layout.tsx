@@ -20,6 +20,7 @@ export default function RootLayout() {
         >
           <Stack.Screen name="index" options={{ title: '本棚' }} />
           <Stack.Screen name="reader/[id]" options={{ headerShown: false, animation: 'fade' }} />
+          <Stack.Screen name="open" options={{ title: '読み込み中', headerShown: false }} />
         </Stack>
       </SettingsProvider>
     </SafeAreaProvider>

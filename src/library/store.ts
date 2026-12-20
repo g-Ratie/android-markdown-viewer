@@ -4,6 +4,8 @@ import { Directory, File, Paths } from 'expo-file-system';
 import { extractTitle } from '../novel/parse';
 import { normalizeSettings, type ReaderSettings } from '../novel/settings';
 import {
+  fileNameFromUri,
+  findSameDocument,
   newEntryId,
   parseEntries,
   removeEntry,
@@ -77,11 +79,19 @@ export async function readContent(id: string): Promise<string> {
   return contentFile(id).text();
 }
 
-/** 端末のファイルを本棚にコピーして登録する */
-export function importDocument(sourceUri: string, fileName: string): Promise<LibraryEntry> {
+/**
+ * 端末のファイルを本棚にコピーして登録する。
+ * 同じ名前とタイトルのものがすでにあれば、読んでいた位置を残したまま本文だけ差し替える。
+ */
+export function importDocument(sourceUri: string, fileName: string | null): Promise<LibraryEntry> {
   return serial(async () => {
     const text = await new File(sourceUri).text();
-    const id = newEntryId();
+    const name = fileName ?? fileNameFromUri(sourceUri) ?? 'document.md';
+    const title = extractTitle(text) ?? titleFromFileName(name);
+    const entries = await readEntries();
+    const existing = findSameDocument(entries, name, title);
+    const id = existing?.id ?? newEntryId();
+
     const dir = libraryDir();
     if (!dir.exists) dir.create({ intermediates: true });
     const file = contentFile(id);
@@ -89,17 +99,10 @@ export function importDocument(sourceUri: string, fileName: string): Promise<Lib
     await file.write(text);
 
     const now = Date.now();
-    const entry: LibraryEntry = {
-      id,
-      title: extractTitle(text) ?? titleFromFileName(fileName),
-      fileName,
-      addedAt: now,
-      openedAt: now,
-      page: 0,
-      ratio: 0,
-      totalPages: 0,
-    };
-    await writeEntries(upsertEntry(await readEntries(), entry));
+    const entry: LibraryEntry = existing
+      ? { ...existing, openedAt: now }
+      : { id, title, fileName: name, addedAt: now, openedAt: now, page: 0, ratio: 0, totalPages: 0 };
+    await writeEntries(upsertEntry(entries, entry));
     return entry;
   });
 }
