@@ -3,13 +3,14 @@ import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { SettingsProvider } from '../settings/SettingsContext';
-import { colors } from '../ui/colors';
+import { useColors } from '../ui/colors';
 
 export default function RootLayout() {
+  const colors = useColors();
   return (
     <SafeAreaProvider>
       <SettingsProvider>
-        <StatusBar style="dark" />
+        <StatusBar style="auto" />
         <Stack
           screenOptions={{
             headerStyle: { backgroundColor: colors.surface },

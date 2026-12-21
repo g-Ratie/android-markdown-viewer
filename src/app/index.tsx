@@ -1,12 +1,12 @@
 import * as DocumentPicker from 'expo-document-picker';
 import { router, useFocusEffect } from 'expo-router';
-import { useCallback, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import { ActivityIndicator, Alert, FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { readingProgress, type LibraryEntry } from '../library/entries';
 import { deleteEntry, importDocument, listEntries } from '../library/store';
-import { colors } from '../ui/colors';
+import { useColors, type Colors } from '../ui/colors';
 
 function formatDate(time: number): string {
   const d = new Date(time);
@@ -16,6 +16,8 @@ function formatDate(time: number): string {
 
 export default function LibraryScreen() {
   const insets = useSafeAreaInsets();
+  const colors = useColors();
+  const styles = useMemo(() => createStyles(colors), [colors]);
   const [entries, setEntries] = useState<LibraryEntry[] | null>(null);
   const [importing, setImporting] = useState(false);
 
@@ -129,39 +131,41 @@ export default function LibraryScreen() {
   );
 }
 
-const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: colors.background },
-  center: { flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.background },
-  list: { padding: 16, gap: 12 },
-  card: {
-    backgroundColor: colors.surface,
-    borderRadius: 12,
-    padding: 16,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: colors.border,
-  },
-  cardPressed: { opacity: 0.7 },
-  title: { fontSize: 17, fontWeight: 'bold', color: colors.text, lineHeight: 24 },
-  meta: { marginTop: 4, fontSize: 12, color: colors.sub },
-  progressRow: { marginTop: 12, flexDirection: 'row', alignItems: 'center', gap: 8 },
-  progressTrack: { flex: 1, height: 4, borderRadius: 2, backgroundColor: colors.border, overflow: 'hidden' },
-  progressFill: { height: 4, backgroundColor: colors.accent },
-  progressText: { fontSize: 12, color: colors.sub, minWidth: 36, textAlign: 'right' },
-  empty: { alignItems: 'center', paddingTop: 80, gap: 8 },
-  emptyTitle: { fontSize: 16, fontWeight: 'bold', color: colors.text },
-  emptyText: { fontSize: 14, color: colors.sub },
-  fab: {
-    position: 'absolute',
-    alignSelf: 'center',
-    minWidth: 200,
-    height: 52,
-    paddingHorizontal: 24,
-    borderRadius: 26,
-    backgroundColor: colors.accent,
-    alignItems: 'center',
-    justifyContent: 'center',
-    elevation: 4,
-  },
-  fabPressed: { opacity: 0.85 },
-  fabText: { color: colors.accentText, fontSize: 16, fontWeight: 'bold' },
-});
+function createStyles(colors: Colors) {
+  return StyleSheet.create({
+    container: { flex: 1, backgroundColor: colors.background },
+    center: { flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.background },
+    list: { padding: 16, gap: 12 },
+    card: {
+      backgroundColor: colors.surface,
+      borderRadius: 12,
+      padding: 16,
+      borderWidth: StyleSheet.hairlineWidth,
+      borderColor: colors.border,
+    },
+    cardPressed: { opacity: 0.7 },
+    title: { fontSize: 17, fontWeight: 'bold', color: colors.text, lineHeight: 24 },
+    meta: { marginTop: 4, fontSize: 12, color: colors.sub },
+    progressRow: { marginTop: 12, flexDirection: 'row', alignItems: 'center', gap: 8 },
+    progressTrack: { flex: 1, height: 4, borderRadius: 2, backgroundColor: colors.border, overflow: 'hidden' },
+    progressFill: { height: 4, backgroundColor: colors.accent },
+    progressText: { fontSize: 12, color: colors.sub, minWidth: 36, textAlign: 'right' },
+    empty: { alignItems: 'center', paddingTop: 80, gap: 8 },
+    emptyTitle: { fontSize: 16, fontWeight: 'bold', color: colors.text },
+    emptyText: { fontSize: 14, color: colors.sub },
+    fab: {
+      position: 'absolute',
+      alignSelf: 'center',
+      minWidth: 200,
+      height: 52,
+      paddingHorizontal: 24,
+      borderRadius: 26,
+      backgroundColor: colors.accent,
+      alignItems: 'center',
+      justifyContent: 'center',
+      elevation: 4,
+    },
+    fabPressed: { opacity: 0.85 },
+    fabText: { color: colors.accentText, fontSize: 16, fontWeight: 'bold' },
+  });
+}
