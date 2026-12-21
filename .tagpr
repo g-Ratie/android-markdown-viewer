@@ -1,0 +1,6 @@
+[tagpr]
+	vPrefix = true
+	releaseBranch = main
+	versionFile = package.json,app.json
+	release = draft
+	postVersionCommand = npm install --package-lock-only --ignore-scripts --no-audit --no-fund
