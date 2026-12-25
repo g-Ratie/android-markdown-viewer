@@ -1,5 +1,9 @@
 # Changelog
 
+## [v0.1.2](https://github.com/g-Ratie/android-markdown-viewer/compare/v0.1.1...v0.1.2) - 2026-12-25
+
+- 起動スプラッシュの背景を本棚と同じ色にする by @g-Ratie in https://github.com/g-Ratie/android-markdown-viewer/pull/5
+
 ## [v0.1.1](https://github.com/g-Ratie/markdown-viewer/compare/v0.1.0...v0.1.1) - 2026-12-21
 
 - 小説リーダーアプリ本体と CI/リリース設定を main に取り込む by @g-Ratie in https://github.com/g-Ratie/markdown-viewer/pull/1
