@@ -36,11 +36,15 @@ jobs:
       - run: npm run lint
       - run: npm test
 
+  # A full Gradle build is needed only when something native changed. Otherwise
+  # the APK of the latest release is reused and just its JS bundle, assets and
+  # version are replaced.
   apk:
     name: Build Android APK
-    needs: check
     if: inputs.release-tag != ''
     runs-on: ubuntu-latest
+    env:
+      APK: android/app/build/outputs/apk/release/app-release.apk
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -53,22 +57,57 @@ jobs:
         with:
           distribution: temurin
           java-version: 17
-      - uses: gradle/actions/setup-gradle@748248ddd2a24f49513d8f472f81c3a07d4d50e1 # v4.4.4
       - run: npm ci
+      # Must run before prebuild: a generated android/ would change the hash.
+      - name: Look for a reusable APK
+        id: base
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          npx --no -- fingerprint fingerprint:generate --platform android | jq -er .hash > native-fingerprint.txt
+          mkdir base
+          if gh release download --dir base --pattern '*.apk' --pattern native-fingerprint.txt &&
+            cmp native-fingerprint.txt base/native-fingerprint.txt; then
+            mv base/*.apk base/base.apk
+            echo "reuse=true" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Repack APK with the new JS bundle
+        id: repack
+        if: steps.base.outputs.reuse == 'true'
+        # Any failure here falls back to the full build below.
+        continue-on-error: true
+        run: |
+          tools="$ANDROID_HOME/build-tools/36.0.0"
+          mkdir -p "$(dirname "$APK")"
+          npx --no -- repack-app --platform android --source-app base/base.apk \
+            --android-build-tools-dir "$tools" --embed-bundle-assets --output "$PWD/$APK" .
+          "$tools/apksigner" verify "$APK"
+          "$tools/zipalign" -c -P 16 4 "$APK"
+          version="$(jq -r .version package.json)"
+          "$tools/aapt2" dump badging "$APK" | grep -F "versionName='$version'"
+      - uses: gradle/actions/setup-gradle@748248ddd2a24f49513d8f472f81c3a07d4d50e1 # v4.4.4
+        if: steps.repack.outcome != 'success'
       - name: Generate native project
-        run: npx expo prebuild --platform android --no-install
+        if: steps.repack.outcome != 'success'
+        run: |
+          rm -rf android
+          npx expo prebuild --platform android --no-install
       - name: Build release APK
+        if: steps.repack.outcome != 'success'
         working-directory: android
         run: ./gradlew assembleRelease --no-daemon -PreactNativeArchitectures=arm64-v8a,armeabi-v7a,x86_64
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: markdown-viewer-apk
-          path: android/app/build/outputs/apk/release/app-release.apk
+          path: |
+            ${{ env.APK }}
+            native-fingerprint.txt
           if-no-files-found: error
 
   release:
     name: Attach APK to GitHub Release
-    needs: apk
+    needs: [check, apk]
     if: inputs.release-tag != ''
     runs-on: ubuntu-latest
     permissions:
@@ -77,13 +116,15 @@ jobs:
       GH_TOKEN: ${{ github.token }}
       GH_REPO: ${{ github.repository }}
       TAG: ${{ inputs.release-tag }}
+      APK: android/app/build/outputs/apk/release/app-release.apk
     steps:
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: markdown-viewer-apk
       - name: Upload APK
         run: |
-          mv app-release.apk "markdown-viewer-${TAG}.apk"
-          gh release upload "$TAG" "markdown-viewer-${TAG}.apk" --clobber
+          mv "$APK" "markdown-viewer-${TAG}.apk"
+          # The next release compares this fingerprint to decide whether it can reuse the APK.
+          gh release upload "$TAG" "markdown-viewer-${TAG}.apk" native-fingerprint.txt --clobber
       - name: Publish draft release
         run: gh release edit "$TAG" --draft=false
