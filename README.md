@@ -56,9 +56,11 @@ npm test
 
 ### APK
 
-GitHub Actions (`.github/workflows/ci.yml`) が、プッシュのたびにリリース APK をビルドして
-`markdown-viewer-apk` という Artifact に保存します。`v0.1.0` のような `v` で始まるタグを push するか、
-GitHub の画面でそのタグの Release を公開すると、その APK を Release に添付します。この APK はデバッグ用の鍵で署名しているので、
+tagpr のリリース PR をマージすると、GitHub Actions (`.github/workflows/ci.yml`) が APK を作って Release に添付します。
+ネイティブ部分 (依存ライブラリ、`app.json` の設定、アイコンなど) が前回のリリースと同じなら、前回の APK を再利用して
+JS と画像、バージョンだけを差し替えるので短時間で終わります。変わっていれば Gradle でフルビルドします。
+判定には Release に添付した `native-fingerprint.txt` を使うので、消さないでください (消すと次回はフルビルドになります)。
+この APK はデバッグ用の鍵で署名しているので、
 Google Play に出す場合は自分の鍵で署名し直してください。
 
 ## 構成
