@@ -1,11 +1,13 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Directory, File, Paths } from 'expo-file-system';
 
+import type { GitHubSource } from '../github/location';
 import { extractTitle } from '../novel/parse';
 import { normalizeSettings, type ReaderSettings } from '../novel/settings';
 import {
   fileNameFromUri,
   findSameDocument,
+  findSameSource,
   newEntryId,
   parseEntries,
   removeEntry,
@@ -79,31 +81,46 @@ export async function readContent(id: string): Promise<string> {
   return contentFile(id).text();
 }
 
-/**
- * 端末のファイルを本棚にコピーして登録する。
- * 同じ名前とタイトルのものがすでにあれば、読んでいた位置を残したまま本文だけ差し替える。
- */
+/** 本文を書き込んで登録する。existing があれば、読んでいた位置を残したまま本文だけ差し替える */
+async function saveText(
+  entries: LibraryEntry[],
+  existing: LibraryEntry | undefined,
+  text: string,
+  info: Pick<LibraryEntry, 'title' | 'fileName' | 'source'>,
+): Promise<LibraryEntry> {
+  const id = existing?.id ?? newEntryId();
+  const dir = libraryDir();
+  if (!dir.exists) dir.create({ intermediates: true });
+  const file = contentFile(id);
+  file.create({ overwrite: true });
+  await file.write(text);
+
+  const now = Date.now();
+  const entry: LibraryEntry = existing
+    ? { ...existing, ...info, openedAt: now }
+    : { id, ...info, addedAt: now, openedAt: now, page: 0, ratio: 0, totalPages: 0 };
+  await writeEntries(upsertEntry(entries, entry));
+  return entry;
+}
+
+/** 端末のファイルを本棚にコピーして登録する。同じ名前とタイトルのものは差し替える */
 export function importDocument(sourceUri: string, fileName: string | null): Promise<LibraryEntry> {
   return serial(async () => {
     const text = await new File(sourceUri).text();
     const name = fileName ?? fileNameFromUri(sourceUri) ?? 'document.md';
     const title = extractTitle(text) ?? titleFromFileName(name);
     const entries = await readEntries();
-    const existing = findSameDocument(entries, name, title);
-    const id = existing?.id ?? newEntryId();
+    return saveText(entries, findSameDocument(entries, name, title), text, { title, fileName: name });
+  });
+}
 
-    const dir = libraryDir();
-    if (!dir.exists) dir.create({ intermediates: true });
-    const file = contentFile(id);
-    file.create({ overwrite: true });
-    await file.write(text);
-
-    const now = Date.now();
-    const entry: LibraryEntry = existing
-      ? { ...existing, openedAt: now }
-      : { id, title, fileName: name, addedAt: now, openedAt: now, page: 0, ratio: 0, totalPages: 0 };
-    await writeEntries(upsertEntry(entries, entry));
-    return entry;
+/** GitHub から読んだ本文を登録する。同じ場所のファイルは差し替える */
+export function importGitHubText(source: GitHubSource, text: string): Promise<LibraryEntry> {
+  return serial(async () => {
+    const fileName = source.path.split('/').pop() ?? source.path;
+    const title = extractTitle(text) ?? titleFromFileName(fileName);
+    const entries = await readEntries();
+    return saveText(entries, findSameSource(entries, source), text, { title, fileName, source });
   });
 }
 

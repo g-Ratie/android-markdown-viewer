@@ -1,13 +1,16 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useCallback, useEffect, useMemo, useRef, useState, type ComponentProps, type ComponentType, type Ref } from 'react';
-import { ActivityIndicator, Linking, Pressable, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Alert, Linking, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { WebView, type WebViewMessageEvent } from 'react-native-webview';
 
 import { DisplaySettingsSheet } from '../../components/DisplaySettingsSheet';
+import { loadImage } from '../../github/images';
+import { resolveRelative } from '../../github/location';
+import { getClient } from '../../github/session';
 import type { LibraryEntry } from '../../library/entries';
-import { getEntry, loadSettings, readContent, updateEntry } from '../../library/store';
+import { getEntry, importGitHubText, loadSettings, readContent, updateEntry } from '../../library/store';
 import { buildReaderHtml, jsonForScript, toViewConfig, type ViewConfig } from '../../novel/document';
 import { parseNovel } from '../../novel/parse';
 import { THEMES } from '../../novel/settings';
@@ -18,7 +21,8 @@ type ReaderMessage =
   | { type: 'page'; page: number; total: number }
   | { type: 'progress'; page: number; ratio: number }
   | { type: 'tap' }
-  | { type: 'link'; href: string };
+  | { type: 'link'; href: string }
+  | { type: 'image'; src: string };
 
 type Loaded = { entry: LibraryEntry; content: string; initialView: ViewConfig };
 
@@ -60,7 +64,11 @@ export default function ReaderScreen() {
     };
   }, [id]);
 
-  const doc = useMemo(() => (data ? parseNovel(data.content) : null), [data]);
+  const doc = useMemo(() => {
+    if (!data) return null;
+    const { source } = data.entry;
+    return parseNovel(data.content, source && ((href, kind) => resolveRelative(source, href, kind)));
+  }, [data]);
 
   // HTML は本文を読み込んだときに一度だけ作る。表示設定の変更はスクリプトで反映する
   const html = useMemo(() => {
@@ -89,6 +97,24 @@ export default function ReaderScreen() {
     if (value) void updateEntry(id, value);
   }, [id]);
   useEffect(() => flush, [flush]);
+
+  const [refreshing, setRefreshing] = useState(false);
+  const source = data?.entry.source;
+  /** GitHub から最新の本文を取り直す。読んでいた位置はそのまま使う */
+  const refresh = async () => {
+    if (!source || refreshing) return;
+    setRefreshing(true);
+    try {
+      const content = await (await getClient()).fetchMarkdown(source);
+      flush();
+      const entry = await importGitHubText(source, content);
+      setData({ entry, content, initialView: toViewConfig(settings) });
+    } catch (e) {
+      Alert.alert('更新できませんでした', e instanceof Error ? e.message : String(e));
+    } finally {
+      setRefreshing(false);
+    }
+  };
 
   const savePosition = useCallback(
     (value: { page: number; ratio: number; totalPages: number }) => {
@@ -132,9 +158,19 @@ export default function ReaderScreen() {
         case 'link':
           void Linking.openURL(message.href).catch(() => undefined);
           break;
+        case 'image':
+          if (!source) break;
+          loadImage(source, message.src)
+            .then((dataUrl) => {
+              if (!dataUrl) return;
+              const args = `${jsonForScript(message.src)},${jsonForScript(dataUrl)}`;
+              webRef.current?.injectJavaScript(`window.__reader && window.__reader.setImage(${args});true;`);
+            })
+            .catch(() => undefined);
+          break;
       }
     },
-    [savePosition, settings],
+    [savePosition, settings, source],
   );
 
   const run = (script: string) => webRef.current?.injectJavaScript(`${script};true;`);
@@ -194,7 +230,23 @@ export default function ReaderScreen() {
             <Text style={[styles.title, { color: theme.barText }]} numberOfLines={1}>
               {doc?.title ?? data?.entry.title ?? ''}
             </Text>
-            <View style={styles.iconButton} />
+            {source ? (
+              <Pressable
+                onPress={() => void refresh()}
+                disabled={refreshing}
+                style={styles.iconButton}
+                accessibilityRole="button"
+                accessibilityLabel="GitHub から最新の内容を読み込む"
+              >
+                {refreshing ? (
+                  <ActivityIndicator color={theme.barText} />
+                ) : (
+                  <Text style={[styles.settingsText, { color: theme.barText }]}>更新</Text>
+                )}
+              </Pressable>
+            ) : (
+              <View style={styles.iconButton} />
+            )}
           </View>
 
           <View

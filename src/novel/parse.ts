@@ -14,6 +14,9 @@ import type { MarkdownIt as MarkdownItInstance, StateBlock, StateCore, StateInli
  * - `^^強調^^`                         傍点
  */
 
+/** 本文の中の画像とリンクの URL を書き換える */
+export type UrlResolver = (href: string, kind: 'image' | 'link') => string;
+
 export type NovelPage = {
   html: string;
 };
@@ -191,6 +194,8 @@ function preserveBlankLines(state: StateCore): void {
   state.tokens = out;
 }
 
+type RenderEnv = { resolveUrl?: UrlResolver };
+
 export function createNovelMarkdown(): MarkdownItInstance {
   const md = new MarkdownIt({
     html: false,
@@ -231,7 +236,9 @@ export function createNovelMarkdown(): MarkdownItInstance {
   const defaultLinkOpen =
     rules.link_open ?? ((tokens, idx, options, _env, self) => self.renderToken(tokens, idx, options));
   rules.link_open = (tokens, idx, options, env, self) => {
-    const href = String(tokens[idx].attrGet('href') ?? '');
+    const original = String(tokens[idx].attrGet('href') ?? '');
+    const href = (env as RenderEnv).resolveUrl?.(original, 'link') ?? original;
+    tokens[idx].attrSet('href', href);
     const jump = /^#page-(\d+)$/.exec(href);
     if (jump) {
       tokens[idx].attrSet('class', 'jump');
@@ -240,6 +247,14 @@ export function createNovelMarkdown(): MarkdownItInstance {
       tokens[idx].attrSet('class', 'external');
     }
     return defaultLinkOpen(tokens, idx, options, env, self);
+  };
+
+  const defaultImage =
+    rules.image ?? ((tokens, idx, options, _env, self) => self.renderToken(tokens, idx, options));
+  rules.image = (tokens, idx, options, env, self) => {
+    const src = String(tokens[idx].attrGet('src') ?? '');
+    tokens[idx].attrSet('src', (env as RenderEnv).resolveUrl?.(src, 'image') ?? src);
+    return defaultImage(tokens, idx, options, env, self);
   };
 
   return md;
@@ -284,9 +299,14 @@ export function extractTitle(source: string): string | null {
   return null;
 }
 
-export function parseNovel(source: string, md: MarkdownItInstance = sharedMd): NovelDocument {
+export function parseNovel(
+  source: string,
+  resolveUrl?: UrlResolver,
+  md: MarkdownItInstance = sharedMd,
+): NovelDocument {
+  const env: RenderEnv = { resolveUrl };
   const fm = readFrontMatter(source);
-  const tokens = md.parse(fm.body, {});
+  const tokens = md.parse(fm.body, env);
 
   const pageTokens: Token[][] = [[]];
   for (const token of tokens) {
@@ -299,7 +319,7 @@ export function parseNovel(source: string, md: MarkdownItInstance = sharedMd): N
 
   const pages = pageTokens
     .map((pageToken) => trimBlank(pageToken))
-    .map((pageToken) => ({ html: md.renderer.render(pageToken, md.options, {}) }));
+    .map((pageToken) => ({ html: md.renderer.render(pageToken, md.options, env) }));
 
   if (fm.title || fm.author) {
     const cover = [
