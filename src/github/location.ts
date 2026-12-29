@@ -101,3 +101,25 @@ export function resolveRelative(source: GitHubSource, href: string, kind: 'image
       : `https://github.com/${source.owner}/${source.repo}/blob`;
   return `${root}/${encodePath(source.ref)}/${base.join('/')}${suffix}`;
 }
+
+/** resolveRelative で作った画像の URL から、リポジトリの中の場所を取り出す。ほかの場所なら null */
+export function imageSource(source: GitHubSource, url: string): GitHubSource | null {
+  const prefix = rawUrl({ ...source, path: '' });
+  if (!url.startsWith(prefix)) return null;
+  const path = url.slice(prefix.length).replace(/[?#].*$/, '').split('/').map(decode).join('/');
+  return path ? { ...source, path } : null;
+}
+
+const IMAGE_TYPES: Record<string, string> = {
+  png: 'image/png',
+  jpg: 'image/jpeg',
+  jpeg: 'image/jpeg',
+  gif: 'image/gif',
+  webp: 'image/webp',
+  avif: 'image/avif',
+  svg: 'image/svg+xml',
+};
+
+export function imageType(path: string): string | null {
+  return IMAGE_TYPES[path.split('.').pop()?.toLowerCase() ?? ''] ?? null;
+}

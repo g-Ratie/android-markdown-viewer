@@ -2,16 +2,16 @@ import { describe, expect, it } from 'vitest';
 
 import { findSameDocument, findSameSource, parseEntries, type LibraryEntry } from '../library/entries';
 import { parseNovel } from '../novel/parse';
-import { fetchFromRest, listMarkdown, listRepos } from './client';
-import { parseLocation, rawUrl, resolveRelative, splitRest } from './location';
+import { createClient } from './client';
+import { imageSource, parseLocation, rawUrl, resolveRelative, splitRest } from './location';
 
 const source = { owner: 'o', repo: 'r', ref: 'HEAD', path: 'docs/第1話.md' };
 
 /** URL ごとの応答を返す fetch。ない URL は 404 */
 function fakeFetch(routes: Record<string, unknown>) {
-  const calls: string[] = [];
-  const impl = async (url: string) => {
-    calls.push(url);
+  const calls: { url: string; auth?: string }[] = [];
+  const impl = async (url: string, init?: RequestInit) => {
+    calls.push({ url, auth: (init?.headers as Record<string, string> | undefined)?.Authorization });
     if (!(url in routes)) return new Response('', { status: 404 });
     const body = routes[url];
     return body instanceof Response ? body : new Response(typeof body === 'string' ? body : JSON.stringify(body));
@@ -88,12 +88,12 @@ describe('client', () => {
 
   it('Markdown だけを一覧にする', async () => {
     const { impl } = fakeFetch({ [treeUrl('HEAD')]: tree });
-    expect((await listMarkdown('o', 'r', '', impl)).files).toEqual(['README.md', 'docs/a.markdown']);
+    expect((await createClient({ fetchImpl: impl }).listMarkdown('o', 'r', '')).files).toEqual(['README.md', 'docs/a.markdown']);
   });
 
   it('/ を含むブランチのフォルダーを見つける', async () => {
     const { impl } = fakeFetch({ [treeUrl('feat%2Fx')]: tree });
-    expect(await listMarkdown('o', 'r', 'feat/x/docs', impl)).toEqual({
+    expect(await createClient({ fetchImpl: impl }).listMarkdown('o', 'r', 'feat/x/docs')).toEqual({
       ref: 'feat/x',
       files: ['docs/a.markdown'],
       truncated: false,
@@ -102,17 +102,80 @@ describe('client', () => {
 
   it('/ を含むブランチのファイルを読む', async () => {
     const { impl } = fakeFetch({ 'https://raw.githubusercontent.com/o/r/feat/x/a.md': '# A' });
-    const result = await fetchFromRest('o', 'r', 'feat/x/a.md', impl);
+    const result = await createClient({ fetchImpl: impl }).fetchFromRest('o', 'r', 'feat/x/a.md');
     expect(result.text).toBe('# A');
   });
 
   it('失敗の理由を伝える', async () => {
     const limited = new Response('', { status: 403, headers: { 'x-ratelimit-remaining': '0' } });
     const { impl, calls } = fakeFetch({ [treeUrl('a')]: limited });
-    await expect(listMarkdown('o', 'r', 'a/b', impl)).rejects.toThrow('上限');
+    await expect(createClient({ fetchImpl: impl }).listMarkdown('o', 'r', 'a/b')).rejects.toThrow('上限');
     expect(calls).toHaveLength(1);
-    await expect(listRepos('none', impl)).rejects.toThrow('見つかりません');
-    await expect(listRepos('o', () => Promise.reject(new TypeError('offline')))).rejects.toThrow('接続できません');
+    await expect(createClient({ fetchImpl: impl }).listRepos('none')).rejects.toThrow('見つかりません');
+    await expect(createClient({ fetchImpl: () => Promise.reject(new TypeError('offline')) }).listRepos('o')).rejects.toThrow('接続できません');
+  });
+});
+
+describe('トークンあり', () => {
+  const api = 'https://api.github.com';
+  const repo = (owner: string, name: string, isPrivate: boolean) => ({
+    owner: { login: owner },
+    name,
+    description: null,
+    private: isPrivate,
+  });
+
+  it('非公開のファイルは API から読み、/ を含むブランチも見つける', async () => {
+    const { impl, calls } = fakeFetch({ [`${api}/repos/o/r/contents/docs/a.md?ref=feat%2Fx`]: '# A' });
+    const client = createClient({ token: 't', fetchImpl: impl });
+    expect((await client.fetchFromRest('o', 'r', 'feat/x/docs/a.md')).source).toEqual({
+      owner: 'o',
+      repo: 'r',
+      ref: 'feat/x',
+      path: 'docs/a.md',
+    });
+    expect(calls.every((c) => c.url.startsWith(`${api}/`) && c.auth === 'Bearer t')).toBe(true);
+  });
+
+  it('既定のブランチは ref を付けずに読む', async () => {
+    const { impl } = fakeFetch({ [`${api}/repos/o/r/contents/docs/%E7%AC%AC1%E8%A9%B1.md`]: 'x' });
+    expect(await createClient({ token: 't', fetchImpl: impl }).fetchMarkdown(source)).toBe('x');
+  });
+
+  it('自分のリポジトリを次のページまで読む', async () => {
+    const page = (n: number) => `${api}/user/repos?sort=pushed&per_page=100&page=${n}`;
+    const { impl } = fakeFetch({
+      [page(1)]: Array.from({ length: 100 }, (_, i) => repo('me', `r${i}`, true)),
+      [page(2)]: [repo('org', 'last', false)],
+    });
+    const repos = await createClient({ token: 't', fetchImpl: impl }).listMyRepos();
+    expect(repos).toHaveLength(101);
+    expect(repos[100]).toEqual({ owner: 'org', name: 'last', description: null, isPrivate: false });
+  });
+
+  it('ユーザーの一覧に、読める非公開のものだけを足す', async () => {
+    const { impl } = fakeFetch({
+      [`${api}/users/me/repos?sort=pushed&per_page=100`]: [repo('me', 'open', false)],
+      [`${api}/user/repos?sort=pushed&per_page=100&page=1`]: [
+        repo('me', 'open', false),
+        repo('me', 'secret', true),
+        repo('org', 'other', true),
+      ],
+    });
+    const repos = await createClient({ token: 't', fetchImpl: impl }).listRepos('me');
+    expect(repos.map((r) => r.name)).toEqual(['secret', 'open']);
+  });
+
+  it('無効なトークンを伝える', async () => {
+    const { impl } = fakeFetch({ [`${api}/user`]: new Response('', { status: 401 }) });
+    await expect(createClient({ token: 't', fetchImpl: impl }).whoAmI()).rejects.toThrow('無効');
+  });
+
+  it('同じリポジトリの画像だけをアプリ側で読む', () => {
+    const url = resolveRelative(source, '../img/%E7%B5%B5 1.png?raw=1', 'image');
+    expect(imageSource(source, url)?.path).toBe('img/絵 1.png');
+    expect(imageSource(source, 'https://raw.githubusercontent.com/o/r2/HEAD/a.png')).toBeNull();
+    expect(imageSource(source, 'https://example.com/a.png')).toBeNull();
   });
 });
 

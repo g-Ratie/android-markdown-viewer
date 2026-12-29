@@ -3,9 +3,9 @@ import { useCallback, useMemo, useState } from 'react';
 import { ActivityIndicator, Alert, Pressable, ScrollView, StyleSheet, Text, TextInput } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { fetchFromRest } from '../../github/client';
 import { isMarkdownPath, parseLocation } from '../../github/location';
 import { loadRecentRepos } from '../../github/recent';
+import { getClient, getLogin } from '../../github/session';
 import { importGitHubText } from '../../library/store';
 import { useColors, type Colors } from '../../ui/colors';
 
@@ -17,10 +17,15 @@ export default function GitHubScreen() {
   const [input, setInput] = useState('');
   const [busy, setBusy] = useState(false);
   const [recent, setRecent] = useState<string[]>([]);
+  /** undefined は確認中、null は未接続 */
+  const [login, setLogin] = useState<string | null | undefined>(undefined);
 
   useFocusEffect(
     useCallback(() => {
       void loadRecentRepos().then(setRecent);
+      getLogin()
+        .then(setLogin)
+        .catch(() => setLogin(null));
     }, []),
   );
 
@@ -45,7 +50,7 @@ export default function GitHubScreen() {
     }
     setBusy(true);
     try {
-      const { source, text: body } = await fetchFromRest(owner, repo, rest);
+      const { source, text: body } = await (await getClient()).fetchFromRest(owner, repo, rest);
       const entry = await importGitHubText(source, body);
       router.push({ pathname: '/reader/[id]', params: { id: entry.id } });
     } catch (error) {
@@ -62,7 +67,23 @@ export default function GitHubScreen() {
       contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + 24 }]}
       keyboardShouldPersistTaps="handled"
     >
-      <Text style={styles.label}>ユーザー名、リポジトリ、または URL</Text>
+      {login !== undefined && (
+        <Pressable
+          style={({ pressed }) => [styles.button, styles.account, pressed && styles.dimmed]}
+          onPress={() => router.push(login ? '/my-repos' : '/github-token')}
+          accessibilityRole="button"
+        >
+          <Text style={styles.buttonText}>{login ? '自分のリポジトリから選ぶ' : 'GitHub に接続する'}</Text>
+        </Pressable>
+      )}
+      {login ? (
+        <Pressable style={styles.link} onPress={() => router.push('/github-token')} accessibilityRole="button">
+          <Text style={styles.linkText}>{login} で接続中・設定</Text>
+        </Pressable>
+      ) : (
+        <Text style={[styles.note, styles.accountNote]}>接続すると、非公開リポジトリも読めます。</Text>
+      )}
+      <Text style={styles.label}>ユーザー名、リポジトリ、または URL から開く</Text>
       <TextInput
         style={styles.input}
         value={input}
@@ -84,7 +105,6 @@ export default function GitHubScreen() {
       >
         {busy ? <ActivityIndicator color={colors.accentText} /> : <Text style={styles.buttonText}>開く</Text>}
       </Pressable>
-      <Text style={styles.note}>公開リポジトリの Markdown をログインなしで読めます。</Text>
 
       {recent.length > 0 && <Text style={[styles.label, styles.recentLabel]}>最近開いたリポジトリ</Text>}
       {recent.map((name) => (
@@ -126,6 +146,10 @@ function createStyles(colors: Colors) {
       backgroundColor: colors.accent,
     },
     buttonText: { color: colors.accentText, fontSize: 16, fontWeight: 'bold' },
+    account: { marginTop: 0 },
+    accountNote: { marginBottom: 32 },
+    link: { minHeight: 48, justifyContent: 'center', marginBottom: 20 },
+    linkText: { fontSize: 14, color: colors.accent },
     dimmed: { opacity: 0.6 },
     note: { marginTop: 12, fontSize: 13, lineHeight: 20, color: colors.sub },
     recentLabel: { marginTop: 32 },

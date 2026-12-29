@@ -22,6 +22,8 @@ export default function RootLayout() {
           <Stack.Screen name="index" options={{ title: '本棚' }} />
           <Stack.Screen name="reader/[id]" options={{ headerShown: false, animation: 'fade' }} />
           <Stack.Screen name="github/index" options={{ title: 'GitHub から開く' }} />
+          <Stack.Screen name="github-token" options={{ title: 'GitHub の接続設定' }} />
+          <Stack.Screen name="my-repos" options={{ title: '自分のリポジトリ' }} />
           <Stack.Screen name="github/[owner]/index" options={{ title: '' }} />
           <Stack.Screen name="github/[owner]/[repo]" options={{ title: '' }} />
           <Stack.Screen name="open" options={{ title: '読み込み中', headerShown: false }} />

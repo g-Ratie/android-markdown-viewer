@@ -6,6 +6,11 @@ import { useColors, type Colors } from '../ui/colors';
 
 export type RemoteRow = { key: string; title: string; detail?: string | null };
 
+/** リポジトリの行に添える説明 */
+export function repoDetail(repo: { isPrivate: boolean; description: string | null }): string | null {
+  return [repo.isPrivate ? '非公開' : null, repo.description].filter(Boolean).join('・') || null;
+}
+
 type Props = {
   rows: RemoteRow[] | null;
   error: string | null;

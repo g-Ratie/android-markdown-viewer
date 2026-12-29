@@ -6,8 +6,9 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { WebView, type WebViewMessageEvent } from 'react-native-webview';
 
 import { DisplaySettingsSheet } from '../../components/DisplaySettingsSheet';
-import { fetchMarkdown } from '../../github/client';
+import { loadImage } from '../../github/images';
 import { resolveRelative } from '../../github/location';
+import { getClient } from '../../github/session';
 import type { LibraryEntry } from '../../library/entries';
 import { getEntry, importGitHubText, loadSettings, readContent, updateEntry } from '../../library/store';
 import { buildReaderHtml, jsonForScript, toViewConfig, type ViewConfig } from '../../novel/document';
@@ -20,7 +21,8 @@ type ReaderMessage =
   | { type: 'page'; page: number; total: number }
   | { type: 'progress'; page: number; ratio: number }
   | { type: 'tap' }
-  | { type: 'link'; href: string };
+  | { type: 'link'; href: string }
+  | { type: 'image'; src: string };
 
 type Loaded = { entry: LibraryEntry; content: string; initialView: ViewConfig };
 
@@ -103,7 +105,7 @@ export default function ReaderScreen() {
     if (!source || refreshing) return;
     setRefreshing(true);
     try {
-      const content = await fetchMarkdown(source);
+      const content = await (await getClient()).fetchMarkdown(source);
       flush();
       const entry = await importGitHubText(source, content);
       setData({ entry, content, initialView: toViewConfig(settings) });
@@ -156,9 +158,19 @@ export default function ReaderScreen() {
         case 'link':
           void Linking.openURL(message.href).catch(() => undefined);
           break;
+        case 'image':
+          if (!source) break;
+          loadImage(source, message.src)
+            .then((dataUrl) => {
+              if (!dataUrl) return;
+              const args = `${jsonForScript(message.src)},${jsonForScript(dataUrl)}`;
+              webRef.current?.injectJavaScript(`window.__reader && window.__reader.setImage(${args});true;`);
+            })
+            .catch(() => undefined);
+          break;
       }
     },
-    [savePosition, settings],
+    [savePosition, settings, source],
   );
 
   const run = (script: string) => webRef.current?.injectJavaScript(`${script};true;`);

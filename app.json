@@ -212,7 +212,8 @@
             "backgroundColor": "#161616"
           }
         }
-      ]
+      ],
+      "expo-secure-store"
     ],
     "scheme": "markdownviewer",
     "platforms": [

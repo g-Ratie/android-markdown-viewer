@@ -3,8 +3,8 @@ import { useCallback, useState } from 'react';
 import { Alert } from 'react-native';
 
 import { RemoteList } from '../../../components/RemoteList';
-import { fetchMarkdown, listMarkdown } from '../../../github/client';
 import { rememberRepo } from '../../../github/recent';
+import { getClient } from '../../../github/session';
 import { useRemote } from '../../../github/useRemote';
 import { importGitHubText } from '../../../library/store';
 
@@ -13,7 +13,7 @@ export default function RepoScreen() {
   const { owner, repo, rest = '' } = useLocalSearchParams<{ owner: string; repo: string; rest?: string }>();
   const [busyPath, setBusyPath] = useState<string | null>(null);
   const load = useCallback(async () => {
-    const tree = await listMarkdown(owner, repo, rest);
+    const tree = await (await getClient()).listMarkdown(owner, repo, rest);
     void rememberRepo(`${owner}/${repo}`);
     return tree;
   }, [owner, repo, rest]);
@@ -24,7 +24,7 @@ export default function RepoScreen() {
     setBusyPath(path);
     try {
       const source = { owner, repo, ref: data.ref, path };
-      const entry = await importGitHubText(source, await fetchMarkdown(source));
+      const entry = await importGitHubText(source, await (await getClient()).fetchMarkdown(source));
       router.push({ pathname: '/reader/[id]', params: { id: entry.id } });
     } catch (e) {
       Alert.alert('ファイルを開けませんでした', e instanceof Error ? e.message : String(e));

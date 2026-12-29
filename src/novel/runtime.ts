@@ -10,11 +10,13 @@
  *   { type: 'progress', page, ratio }
  *   { type: 'tap' }
  *   { type: 'link', href }
+ *   { type: 'image', src }   読めなかった画像。アプリ側で読めれば setImage で返す
  *
  * アプリ -> WebView (injectJavaScript):
  *   window.__reader.goTo(page)
  *   window.__reader.next() / prev()
  *   window.__reader.apply(viewConfig)
+ *   window.__reader.setImage(src, dataUrl)
  */
 export const READER_RUNTIME = String.raw`
 (function () {
@@ -131,11 +133,27 @@ export const READER_RUNTIME = String.raw`
     post({ type: 'tap' });
   });
 
+  function requestImage(img) {
+    var src = img.getAttribute('src');
+    if (!src || src.indexOf('https:') !== 0) return;
+    post({ type: 'image', src: src });
+  }
+
+  Array.prototype.forEach.call(document.images, function (img) {
+    if (img.complete && img.naturalWidth === 0) requestImage(img);
+    else img.addEventListener('error', function () { requestImage(img); }, { once: true });
+  });
+
   window.__reader = {
     goTo: function (index) { show(index, 0); },
     next: function () { if (current < total - 1) show(current + 1, 0); },
     prev: function () { if (current > 0) show(current - 1, 0); },
     apply: apply,
+    setImage: function (src, dataUrl) {
+      Array.prototype.forEach.call(document.images, function (img) {
+        if (img.getAttribute('src') === src) img.setAttribute('src', dataUrl);
+      });
+    },
     state: function () { return { page: current, total: total, ratio: getRatio() }; }
   };
 
