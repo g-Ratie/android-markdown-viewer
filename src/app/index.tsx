@@ -84,7 +84,7 @@ export default function LibraryScreen() {
         ListEmptyComponent={
           <View style={styles.empty}>
             <Text style={styles.emptyTitle}>本棚は空です</Text>
-            <Text style={styles.emptyText}>下のボタンから Markdown ファイルを開いてください。</Text>
+            <Text style={styles.emptyText}>下のボタンから、端末か GitHub の Markdown を開いてください。</Text>
           </View>
         }
         renderItem={({ item }) => {
@@ -101,6 +101,7 @@ export default function LibraryScreen() {
                 {item.title}
               </Text>
               <Text style={styles.meta} numberOfLines={1}>
+                {item.source ? `${item.source.owner}/${item.source.repo}・` : ''}
                 {item.fileName}・{formatDate(item.openedAt)}
               </Text>
               <View style={styles.progressRow}>
@@ -115,18 +116,29 @@ export default function LibraryScreen() {
           );
         }}
       />
-      <Pressable
-        style={({ pressed }) => [styles.fab, { bottom: insets.bottom + 20 }, pressed && styles.fabPressed]}
-        onPress={openFile}
-        disabled={importing}
-        accessibilityRole="button"
-      >
-        {importing ? (
-          <ActivityIndicator color={colors.accentText} />
-        ) : (
-          <Text style={styles.fabText}>＋ ファイルを開く</Text>
-        )}
-      </Pressable>
+      <View style={[styles.actions, { bottom: insets.bottom + 20 }]}>
+        <Pressable
+          style={({ pressed }) => [styles.fab, pressed && styles.fabPressed]}
+          onPress={openFile}
+          disabled={importing}
+          accessibilityLabel="ファイルを開く"
+          accessibilityRole="button"
+        >
+          {importing ? (
+            <ActivityIndicator color={colors.accentText} />
+          ) : (
+            <Text style={styles.fabText}>＋ ファイル</Text>
+          )}
+        </Pressable>
+        <Pressable
+          style={({ pressed }) => [styles.fab, pressed && styles.fabPressed]}
+          onPress={() => router.push('/github')}
+          accessibilityRole="button"
+          accessibilityLabel="GitHub から開く"
+        >
+          <Text style={styles.fabText}>＋ GitHub</Text>
+        </Pressable>
+      </View>
     </View>
   );
 }
@@ -153,12 +165,12 @@ function createStyles(colors: Colors) {
     empty: { alignItems: 'center', paddingTop: 80, gap: 8 },
     emptyTitle: { fontSize: 16, fontWeight: 'bold', color: colors.text },
     emptyText: { fontSize: 14, color: colors.sub },
+    actions: { position: 'absolute', left: 16, right: 16, flexDirection: 'row', justifyContent: 'center', gap: 12 },
     fab: {
-      position: 'absolute',
-      alignSelf: 'center',
-      minWidth: 200,
+      flex: 1,
+      maxWidth: 200,
       height: 52,
-      paddingHorizontal: 24,
+      paddingHorizontal: 12,
       borderRadius: 26,
       backgroundColor: colors.accent,
       alignItems: 'center',

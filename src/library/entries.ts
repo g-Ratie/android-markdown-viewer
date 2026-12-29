@@ -1,3 +1,5 @@
+import { sameSource, type GitHubSource } from '../github/location';
+
 /** 本棚に並べる 1 冊分の情報。本文はファイルに、これはストレージに保存する */
 export type LibraryEntry = {
   id: string;
@@ -11,6 +13,8 @@ export type LibraryEntry = {
   ratio: number;
   /** 総ページ数。開くまでは 0 */
   totalPages: number;
+  /** GitHub から取り込んだものだけが持つ */
+  source?: GitHubSource;
 };
 
 export function newEntryId(now: number = Date.now(), random: number = Math.random()): string {
@@ -38,7 +42,11 @@ export function findSameDocument(
   fileName: string,
   title: string,
 ): LibraryEntry | undefined {
-  return entries.find((e) => e.fileName === fileName && e.title === title);
+  return entries.find((e) => !e.source && e.fileName === fileName && e.title === title);
+}
+
+export function findSameSource(entries: LibraryEntry[], source: GitHubSource): LibraryEntry | undefined {
+  return entries.find((e) => e.source && sameSource(e.source, source));
 }
 
 /** ファイル名から拡張子を外して表示名にする */
@@ -90,6 +98,13 @@ function isEntry(value: unknown): value is LibraryEntry {
     typeof v.openedAt === 'number' &&
     typeof v.page === 'number' &&
     typeof v.ratio === 'number' &&
-    typeof v.totalPages === 'number'
+    typeof v.totalPages === 'number' &&
+    (v.source === undefined || isSource(v.source))
   );
+}
+
+function isSource(value: unknown): value is GitHubSource {
+  if (typeof value !== 'object' || value === null) return false;
+  const v = value as Record<string, unknown>;
+  return [v.owner, v.repo, v.ref, v.path].every((x) => typeof x === 'string');
 }
