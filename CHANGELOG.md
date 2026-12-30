@@ -1,5 +1,10 @@
 # Changelog
 
+## [v0.1.3](https://github.com/g-Ratie/android-markdown-viewer/compare/v0.1.2...v0.1.3) - 2026-12-30
+
+- ネイティブに変更がないリリースでは前回の APK を再利用する by @g-Ratie in https://github.com/g-Ratie/android-markdown-viewer/pull/8
+- リポジトリをフォルダーごとにたどれるようにする by @g-Ratie in https://github.com/g-Ratie/android-markdown-viewer/pull/10
+
 ## [v0.1.2](https://github.com/g-Ratie/android-markdown-viewer/compare/v0.1.1...v0.1.2) - 2026-12-29
 
 - 起動スプラッシュの背景を本棚と同じ色にする by @g-Ratie in https://github.com/g-Ratie/android-markdown-viewer/pull/5
