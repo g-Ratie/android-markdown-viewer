@@ -4,7 +4,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useColors, type Colors } from '../ui/colors';
 
-export type RemoteRow = { key: string; title: string; detail?: string | null };
+export type RemoteRow = { key: string; title: string; detail?: string | null; icon?: string };
 
 /** リポジトリの行に添える説明 */
 export function repoDetail(repo: { isPrivate: boolean; description: string | null }): string | null {
@@ -60,6 +60,11 @@ export function RemoteList({ rows, error, emptyText, notice, busyKey, onRetry, o
           disabled={busyKey != null}
           accessibilityRole="button"
         >
+          {item.icon ? (
+            <Text style={styles.icon} importantForAccessibility="no">
+              {item.icon}
+            </Text>
+          ) : null}
           <View style={styles.rowText}>
             <Text style={styles.title} numberOfLines={2}>
               {item.title}
@@ -105,6 +110,7 @@ function createStyles(colors: Colors) {
       borderBottomColor: colors.border,
     },
     pressed: { opacity: 0.7 },
+    icon: { width: 24, fontSize: 18, textAlign: 'center' },
     rowText: { flex: 1 },
     title: { fontSize: 16, lineHeight: 22, color: colors.text },
     detail: { marginTop: 2, fontSize: 12, lineHeight: 18, color: colors.sub },
