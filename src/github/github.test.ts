@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { findSameDocument, findSameSource, parseEntries, type LibraryEntry } from '../library/entries';
 import { parseNovel } from '../novel/parse';
 import { createClient } from './client';
+import { listFolder } from './tree';
 import { imageSource, parseLocation, rawUrl, resolveRelative, splitRest } from './location';
 
 const source = { owner: 'o', repo: 'r', ref: 'HEAD', path: 'docs/第1話.md' };
@@ -95,6 +96,7 @@ describe('client', () => {
     const { impl } = fakeFetch({ [treeUrl('feat%2Fx')]: tree });
     expect(await createClient({ fetchImpl: impl }).listMarkdown('o', 'r', 'feat/x/docs')).toEqual({
       ref: 'feat/x',
+      dir: 'docs',
       files: ['docs/a.markdown'],
       truncated: false,
     });
@@ -113,6 +115,21 @@ describe('client', () => {
     expect(calls).toHaveLength(1);
     await expect(createClient({ fetchImpl: impl }).listRepos('none')).rejects.toThrow('見つかりません');
     await expect(createClient({ fetchImpl: () => Promise.reject(new TypeError('offline')) }).listRepos('o')).rejects.toThrow('接続できません');
+  });
+});
+
+describe('listFolder', () => {
+  const files = ['README.md', 'novel/ch1/a.md', 'novel/ch1/b.md', 'novel/intro.md', 'novel2/x.md'];
+
+  it('フォルダーを先に、直下のものだけを返す', () => {
+    expect(listFolder(files, '')).toEqual([
+      { kind: 'folder', name: 'novel', path: 'novel' },
+      { kind: 'folder', name: 'novel2', path: 'novel2' },
+      { kind: 'file', name: 'README.md', path: 'README.md' },
+    ]);
+    expect(listFolder(files, 'novel').map((i) => i.path)).toEqual(['novel/ch1', 'novel/intro.md']);
+    expect(listFolder(files, 'novel/ch1').map((i) => i.name)).toEqual(['a.md', 'b.md']);
+    expect(listFolder(files, 'none')).toEqual([]);
   });
 });
 

@@ -3,7 +3,8 @@ import { encodePath, isMarkdownPath, rawUrl, splitRest, type GitHubSource } from
 /** GitHub を読むだけのクライアント。トークンがあれば非公開リポジトリも読める */
 
 export type RepoSummary = { owner: string; name: string; description: string | null; isPrivate: boolean };
-export type MarkdownTree = { ref: string; files: string[]; truncated: boolean };
+/** dir は最初に開くフォルダー。リポジトリ全体なら空 */
+export type MarkdownTree = { ref: string; dir: string; files: string[]; truncated: boolean };
 
 type Fetch = (url: string, init?: RequestInit) => Promise<Response>;
 type ApiRepo = { owner: { login: string }; name: string; description: string | null; private: boolean };
@@ -136,7 +137,7 @@ export function createClient({ token = null, fetchImpl = fetch }: { token?: stri
         const files = body.tree
           .filter((item) => item.type === 'blob' && item.path.startsWith(prefix) && isMarkdownPath(item.path))
           .map((item) => item.path);
-        return { ref, files, truncated: body.truncated };
+        return { ref, dir: path, files, truncated: body.truncated };
       });
     },
 
