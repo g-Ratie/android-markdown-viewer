@@ -288,6 +288,7 @@ export default function ReaderScreen() {
       <DisplaySettingsSheet
         visible={sheetVisible}
         settings={settings}
+        characterCount={doc?.characterCount ?? null}
         onChange={update}
         onClose={() => setSheetVisible(false)}
       />
