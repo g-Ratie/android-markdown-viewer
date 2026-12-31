@@ -25,6 +25,8 @@ export type NovelDocument = {
   title: string | null;
   author: string | null;
   pages: NovelPage[];
+  /** 本文の文字数。空白と改行、記法の記号、ルビの読みは数えない */
+  characterCount: number;
 };
 
 const NEWPAGE_RE = /^\[newpage\]\s*$/;
@@ -299,6 +301,37 @@ export function extractTitle(source: string): string | null {
   return null;
 }
 
+/** 画面に出る本文の文字数を数える */
+function countCharacters(tokens: Token[]): number {
+  let count = 0;
+  for (const token of tokens) {
+    count += token.type === 'inline' ? countCharacters(token.children ?? []) : countText(visibleText(token));
+  }
+  return count;
+}
+
+function visibleText(token: Token): string {
+  switch (token.type) {
+    case 'text':
+    case 'code_inline':
+    case 'code_block':
+    case 'fence':
+    case 'novel_dots':
+      return token.content;
+    case 'novel_ruby':
+      return (token.meta as { base: string }).base;
+    case 'novel_link':
+      return (token.meta as { text: string }).text;
+    default:
+      return '';
+  }
+}
+
+/** サロゲートペアの漢字や絵文字も 1 文字と数える */
+function countText(text: string): number {
+  return Array.from(text.replace(/\s/g, '')).length;
+}
+
 export function parseNovel(
   source: string,
   resolveUrl?: UrlResolver,
@@ -335,6 +368,7 @@ export function parseNovel(
     title: fm.title ?? extractTitle(fm.body),
     author: fm.author,
     pages: pages.length > 0 ? pages : [{ html: '' }],
+    characterCount: countCharacters(tokens),
   };
 }
 

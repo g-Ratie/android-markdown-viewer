@@ -88,6 +88,29 @@ describe('parseNovel', () => {
   });
 });
 
+describe('characterCount', () => {
+  const count = (source: string) => parseNovel(source).characterCount;
+
+  it('空白と改行を除いて全ページの文字を数える', () => {
+    expect(count('　一行目。\n二 行目\n\n[newpage]\n\n三')).toBe(8);
+    expect(count('')).toBe(0);
+  });
+
+  it('記法の記号とルビの読みは数えない', () => {
+    expect(count('# 見出し\n\n**太字**と[リンク](https://example.com)')).toBe(9);
+    expect(count('[chapter:序章]\n[[rb:薔薇 > ばら]]と漢字《かんじ》と^^点^^')).toBe(9);
+    expect(count('[[jumpuri:サイト > https://example.com]][jump:2]![絵](a.png)')).toBe(3);
+  });
+
+  it('フロントマターは数えず、コードは数える', () => {
+    expect(count('---\ntitle: 題名\n---\n本文`ab`\n\n```js\ncd\n```')).toBe(6);
+  });
+
+  it('サロゲートペアを 1 文字と数える', () => {
+    expect(count('𠮟る😀')).toBe(3);
+  });
+});
+
 describe('readFrontMatter', () => {
   it('フロントマターがなければ本文をそのまま返す', () => {
     expect(readFrontMatter('# 見出し').body).toBe('# 見出し');

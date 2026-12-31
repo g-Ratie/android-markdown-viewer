@@ -15,6 +15,8 @@ import {
 type Props = {
   visible: boolean;
   settings: ReaderSettings;
+  /** 開いているファイルの文字数。読み込み中は null */
+  characterCount: number | null;
   onChange: (patch: Partial<ReaderSettings>) => void;
   onClose: () => void;
 };
@@ -26,7 +28,7 @@ const FONT_OPTIONS: { value: FontFamily; label: string }[] = [
 
 const SPACING_OPTIONS: LineSpacing[] = ['narrow', 'wide'];
 
-export function DisplaySettingsSheet({ visible, settings, onChange, onClose }: Props) {
+export function DisplaySettingsSheet({ visible, settings, characterCount, onChange, onClose }: Props) {
   const insets = useSafeAreaInsets();
   const theme = THEMES[settings.theme];
 
@@ -40,6 +42,13 @@ export function DisplaySettingsSheet({ visible, settings, onChange, onClose }: P
         ]}
       >
         <View style={[styles.handle, { backgroundColor: theme.sub }]} />
+
+        {characterCount !== null && (
+          <View style={styles.countRow} accessible>
+            <Text style={[styles.countLabel, { color: theme.sub }]}>文字数</Text>
+            <Text style={[styles.countValue, { color: theme.text }]}>{characterCount.toLocaleString('ja-JP')}文字</Text>
+          </View>
+        )}
 
         <Text style={[styles.label, { color: theme.sub }]}>文字サイズ</Text>
         <View style={styles.row}>
@@ -164,6 +173,9 @@ const styles = StyleSheet.create({
     borderTopWidth: StyleSheet.hairlineWidth,
   },
   handle: { alignSelf: 'center', width: 36, height: 4, borderRadius: 2, opacity: 0.5, marginBottom: 8 },
+  countRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 8 },
+  countLabel: { fontSize: 12 },
+  countValue: { fontSize: 15 },
   label: { fontSize: 12, marginTop: 16, marginBottom: 8 },
   row: { flexDirection: 'row', gap: 10 },
   pill: {
