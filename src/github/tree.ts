@@ -21,9 +21,19 @@ export function listFolder(files: string[], dir: string): FolderItem[] {
 
 // フォルダーを開くたびに読み直さないよう、最後に読んだリポジトリの一覧を覚えておく
 let last: { key: string; tree: MarkdownTree } | null = null;
+const listeners = new Set<() => void>();
 
 export function rememberTree(key: string, tree: MarkdownTree): void {
   last = { key, tree };
+  listeners.forEach((listener) => listener());
+}
+
+/** 一覧が読み直されたら知らせる。戻った先のフォルダーにも新しい一覧を出すために使う */
+export function subscribeTree(listener: () => void): () => void {
+  listeners.add(listener);
+  return () => {
+    listeners.delete(listener);
+  };
 }
 
 export function recallTree(key: string): MarkdownTree | null {
