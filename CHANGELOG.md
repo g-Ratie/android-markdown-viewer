@@ -1,5 +1,11 @@
 # Changelog
 
+## [v0.1.4](https://github.com/g-Ratie/android-markdown-viewer/compare/v0.1.3...v0.1.4) - 2026-12-31
+
+- アプリの更新を確認できるようにする by @g-Ratie in https://github.com/g-Ratie/android-markdown-viewer/pull/11
+- 表示設定のシートにファイルの文字数を表示する by @g-Ratie in https://github.com/g-Ratie/android-markdown-viewer/pull/13
+- GitHub のフォルダー画面に更新ボタンを付ける by @g-Ratie in https://github.com/g-Ratie/android-markdown-viewer/pull/14
+
 ## [v0.1.3](https://github.com/g-Ratie/android-markdown-viewer/compare/v0.1.2...v0.1.3) - 2026-12-30
 
 - ネイティブに変更がないリリースでは前回の APK を再利用する by @g-Ratie in https://github.com/g-Ratie/android-markdown-viewer/pull/8
