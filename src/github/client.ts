@@ -1,3 +1,4 @@
+import type { ApiRelease } from '../update/release';
 import { encodePath, isMarkdownPath, rawUrl, splitRest, type GitHubSource } from './location';
 
 /** GitHub を読むだけのクライアント。トークンがあれば非公開リポジトリも読める */
@@ -111,6 +112,9 @@ export function createClient({ token = null, fetchImpl = fetch }: { token?: stri
     listMyRepos,
 
     fetchImage: (source: GitHubSource) => readFile(source, (r) => r.blob()),
+
+    /** 下書きとプレリリースを除いた最新のリリース */
+    latestRelease: (owner: string, repo: string) => json<ApiRelease>(`/repos/${owner}/${repo}/releases/latest`),
 
     /** トークンの持ち主のユーザー名 */
     async whoAmI(): Promise<string> {

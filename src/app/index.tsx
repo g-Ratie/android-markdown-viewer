@@ -1,9 +1,10 @@
 import * as DocumentPicker from 'expo-document-picker';
-import { router, useFocusEffect } from 'expo-router';
+import { router, Stack, useFocusEffect } from 'expo-router';
 import { useCallback, useMemo, useState } from 'react';
 import { ActivityIndicator, Alert, FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { UpdateBanner } from '../components/UpdateBanner';
 import { readingProgress, type LibraryEntry } from '../library/entries';
 import { deleteEntry, importDocument, listEntries } from '../library/store';
 import { useColors, type Colors } from '../ui/colors';
@@ -77,6 +78,20 @@ export default function LibraryScreen() {
 
   return (
     <View style={styles.container}>
+      <Stack.Screen
+        options={{
+          headerRight: () => (
+            <Pressable
+              style={({ pressed }) => [styles.headerButton, pressed && styles.cardPressed]}
+              onPress={() => router.push('/about')}
+              accessibilityRole="button"
+            >
+              <Text style={styles.headerButtonText}>アプリ情報</Text>
+            </Pressable>
+          ),
+        }}
+      />
+      <UpdateBanner />
       <FlatList
         data={entries}
         keyExtractor={(item) => item.id}
@@ -147,6 +162,8 @@ function createStyles(colors: Colors) {
   return StyleSheet.create({
     container: { flex: 1, backgroundColor: colors.background },
     center: { flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.background },
+    headerButton: { minHeight: 48, paddingHorizontal: 8, justifyContent: 'center' },
+    headerButtonText: { color: colors.accent, fontSize: 15 },
     list: { padding: 16, gap: 12 },
     card: {
       backgroundColor: colors.surface,
