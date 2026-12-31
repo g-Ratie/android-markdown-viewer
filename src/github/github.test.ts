@@ -1,9 +1,9 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import { findSameDocument, findSameSource, parseEntries, type LibraryEntry } from '../library/entries';
 import { parseNovel } from '../novel/parse';
 import { createClient } from './client';
-import { listFolder } from './tree';
+import { listFolder, recallTree, rememberTree, subscribeTree } from './tree';
 import { imageSource, parseLocation, rawUrl, resolveRelative, splitRest } from './location';
 
 const source = { owner: 'o', repo: 'r', ref: 'HEAD', path: 'docs/第1話.md' };
@@ -130,6 +130,23 @@ describe('listFolder', () => {
     expect(listFolder(files, 'novel').map((i) => i.path)).toEqual(['novel/ch1', 'novel/intro.md']);
     expect(listFolder(files, 'novel/ch1').map((i) => i.name)).toEqual(['a.md', 'b.md']);
     expect(listFolder(files, 'none')).toEqual([]);
+  });
+});
+
+describe('rememberTree', () => {
+  it('読み直した一覧に置き換え、開いている画面に知らせる', () => {
+    const tree = (files: string[]) => ({ ref: 'HEAD', dir: '', files, truncated: false });
+    const listener = vi.fn();
+    const unsubscribe = subscribeTree(listener);
+    rememberTree('o/r/', tree(['a.md']));
+    rememberTree('o/r/', tree(['a.md', 'b.md']));
+    expect(listener).toHaveBeenCalledTimes(2);
+    expect(recallTree('o/r/')?.files).toEqual(['a.md', 'b.md']);
+    expect(recallTree('o/other/')).toBeNull();
+
+    unsubscribe();
+    rememberTree('o/r/', tree([]));
+    expect(listener).toHaveBeenCalledTimes(2);
   });
 });
 
